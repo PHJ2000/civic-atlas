@@ -12,3 +12,5 @@ MERGE INTO reports (sample_key,description,lat,lon,suggestion,evidence) KEY(samp
  (1,'덕수궁 돌담길 보도블록이 들떠 있습니다.',37.5656,126.9739,'도로','유사 사례 · 보도블록이 들떴어요'),
  (2,'청계광장 입구 가로등이 밤에도 꺼져 있습니다.',37.5699,126.9778,'조명','유사 사례 · 가로등이 꺼져 있어요'),
  (3,'서울광장 옆 빗물받이가 낙엽에 막혔습니다.',37.5655,126.9787,'배수','유사 사례 · 빗물받이가 막혔어요');
+
+CREATE INDEX IF NOT EXISTS reports_location ON reports(lat, lon);

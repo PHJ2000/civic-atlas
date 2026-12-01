@@ -19,7 +19,7 @@ function render() {
   const list = $('#list').empty();
   for (const r of reports) {
     if ((filter === 'open' && r.category) || (filter === 'closed' && !r.category)) continue;
-    const card = $('<article>').toggleClass('active',selected === r.id).appendTo(list);
+    const card = $('<article>').attr('id', 'report-' + r.id).toggleClass('active',selected === r.id).appendTo(list);
     const head = $('<div class="item-head">').appendTo(card);
     const marker = L.circleMarker([r.lat,r.lon],{radius:9,color:'#fff',weight:3,
       fillColor:r.category?'#20745f':'#c17b27',fillOpacity:1}).addTo(markers);
@@ -66,6 +66,28 @@ $('#new').on('click',()=>{
   notice(picking?'지도 점선 안에서 현장 위치를 선택하세요.':'');
   if(picking) $('#map')[0].scrollIntoView({block:'nearest'});
 });
+async function showNearby(point) {
+  const results = $('#nearby').text('주변 신고를 찾는 중입니다.');
+  try {
+    const candidates = await $.getJSON('/api/reports/nearby', {lat:point.lat, lon:point.lng});
+    if (position !== point) return;
+    results.empty();
+    if (!candidates.length) results.text('주변에 접수된 신고가 없습니다.');
+    for (const candidate of candidates) {
+      const button = $('<button type="button" class="nearby-report">').appendTo(results);
+      $('<b>').text(Math.round(candidate.distanceMeters) + 'm').appendTo(button);
+      $('<span>').text(candidate.description).appendTo(button);
+      button.on('click', async () => {
+        $('#intake')[0].close();
+        $('#filter').val('all');
+        await load();
+        $('#report-' + candidate.id + ' .pin').trigger('click').trigger('focus');
+      });
+    }
+  } catch {
+    if (position === point) results.text('주변 조회에 실패했습니다. 새 민원은 접수할 수 있습니다.');
+  }
+}
 map.on('click',({latlng})=>{
   if (!picking) return;
   if (!bounds.contains(latlng)) return notice('서울 도심 점선 안의 위치를 선택하세요.');
@@ -74,6 +96,7 @@ map.on('click',({latlng})=>{
   $('#location').text('선택 위치 · '+latlng.lat.toFixed(5)+', '+latlng.lng.toFixed(5));
   $('#formError').text('');
   $('#intake')[0].showModal();
+  showNearby(latlng);
 });
 $('#cancel').on('click',()=>$('#intake')[0].close());
 $('#form').on('submit',async function(e){

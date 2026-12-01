@@ -38,6 +38,19 @@ class DeskTest {
             .content("{\"description\":\"도로 파손\",\"lat\":0,\"lon\":0}")).andExpect(status().isBadRequest());
     }
 
+    @Test void nearbyUsesCircularDistanceAndSortsClosestFirst() throws Exception {
+        for (double offset : new double[]{0, 0.0016, 0.0018}) {
+            db.sql("INSERT INTO reports(description,lat,lon,suggestion,evidence) VALUES ('현장 확인',37.574,?,'미분류','검토')")
+                .param(126.980 + offset).update();
+        }
+        mvc.perform(get("/api/reports/nearby?lat=37.574&lon=126.980"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].distanceMeters").value(0.0))
+            .andExpect(jsonPath("$[1].distanceMeters").value(org.hamcrest.Matchers.closeTo(141, 1)));
+        mvc.perform(get("/api/reports/nearby?lat=0&lon=0")).andExpect(status().isBadRequest());
+    }
+
     @Test void handlesParaphrasesAndUnseenTopics() {
         assertEquals("도로", classifier.classify("인도 보도블록이 들떠 있어요").category());
         assertEquals("배수", classifier.classify("배수로에 낙엽이 가득해요").category());

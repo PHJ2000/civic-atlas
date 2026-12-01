@@ -26,15 +26,47 @@ class Reports {
             .query(Report.class).list();
     }
 
+    record Nearby(long id, String description, double distanceMeters) {}
+
+    @GetMapping("/nearby")
+    List<Nearby> nearby(@RequestParam double lat, @RequestParam double lon) {
+        requireServiceArea(lat, lon);
+        // At Seoul latitudes this bounding box encloses the entire 150 m circle.
+        return db.sql("""
+            SELECT id, description, distance_meters
+            FROM (
+                SELECT id, description, 12742000 * ASIN(SQRT(
+                    POWER(SIN(RADIANS(lat - :lat) / 2), 2) +
+                    COS(RADIANS(:lat)) * COS(RADIANS(lat)) *
+                    POWER(SIN(RADIANS(lon - :lon) / 2), 2)
+                )) AS distance_meters
+                FROM reports
+                WHERE lat BETWEEN :south AND :north AND lon BETWEEN :west AND :east
+            ) nearby
+            WHERE distance_meters <= 150
+            ORDER BY distance_meters, id DESC
+            FETCH FIRST 5 ROWS ONLY
+            """)
+            .param("lat", lat).param("lon", lon)
+            .param("south", lat - 0.002).param("north", lat + 0.002)
+            .param("west", lon - 0.002).param("east", lon + 0.002)
+            .query(Nearby.class).list();
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     void create(@RequestBody Intake intake) {
         String text = Objects.toString(intake.description, "").strip();
-        if (text.length() < 3 || text.length() > 300 || !within(intake.lat, 37.561, 37.576)
-                || !within(intake.lon, 126.969, 126.990)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        requireServiceArea(intake.lat, intake.lon);
+        if (text.length() < 3 || text.length() > 300) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         var prediction = classifier.classify(text);
         db.sql("INSERT INTO reports(description,lat,lon,suggestion,evidence) VALUES (?,?,?,?,?)")
             .params(text, intake.lat, intake.lon, prediction.category(), prediction.evidence()).update();
+    }
+
+    private void requireServiceArea(Double lat, Double lon) {
+        if (!within(lat, 37.561, 37.576) || !within(lon, 126.969, 126.990))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }
 
     private boolean within(Double value, double min, double max) {

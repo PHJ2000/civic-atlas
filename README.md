@@ -6,10 +6,10 @@
 
 ## 1분 시연
 
-Java 17 이상에서 [실행 파일](https://github.com/PHJ2000/civic-atlas/releases/download/v1.0.0/civic-atlas-1.0.0.war)을 내려받고 실행합니다.
+Java 17 이상에서 [실행 파일](https://github.com/PHJ2000/civic-atlas/releases/download/v1.1.0/civic-atlas-1.1.0.war)을 내려받고 실행합니다.
 
 ```sh
-java -jar civic-atlas-1.0.0.war
+java -jar civic-atlas-1.1.0.war
 ```
 
 1. 브라우저에서 http://localhost:8080 을 열고 **민원 접수**를 누릅니다.
@@ -18,6 +18,14 @@ java -jar civic-atlas-1.0.0.war
 4. **분류 확정** 상태로 목록을 걸러 봅니다. 같은 조건을 지도에도 적용하며, 새로고침 후에도 확정 결과가 유지됩니다.
 
 지도 타일은 인터넷 연결이 필요합니다. 민원 본문은 로컬 서버에서 처리하며 DB는 실행 위치 아래 `data/`에 저장합니다.
+
+## 가까운 신고 확인
+
+**민원 접수**를 누르고 청계광장의 주황색 마커에서 북쪽으로 약 70m 떨어진 곳을 선택합니다. 150m 이내 기존 신고가 가까운 순으로 최대 5개 표시됩니다. 같은 가로등 고장이라면 해당 항목을 눌러 기존 접수로 이동합니다. 다른 시설이면 새 민원을 그대로 접수할 수 있습니다.
+
+![청계광장 주변 신고까지의 거리와 원문을 표시한 접수 화면](docs/nearby.png)
+
+서버는 좌표 인덱스와 사각 범위 조건으로 후보를 줄인 뒤 하버사인 공식으로 두 위경도 사이의 거리를 계산합니다. 반경과 정렬에는 반올림 전 거리를 사용합니다. 150m는 데모에서 가까운 신고를 살펴보기 위한 값입니다.
 
 ## 구현에서 확인할 부분
 
@@ -37,7 +45,7 @@ JDK 17 이상과 Maven 3.6.3 이상이 필요합니다.
 
 ```sh
 mvn clean verify
-java -jar target/civic-atlas-1.0.0.war
+java -jar target/civic-atlas-1.1.0.war
 ```
 
 [통합 테스트](src/test/java/kr/civicatlas/DeskTest.java)는 분류 수정 후 중복 확정 거절, 관할 밖 접수 거절, 변형 문장 분류와 미분류 처리를 검사합니다.
