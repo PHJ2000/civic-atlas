@@ -1,0 +1,89 @@
+'use strict';
+const bounds = L.latLngBounds([37.561,126.969],[37.576,126.990]);
+const map = L.map('map', {minZoom:14,maxZoom:19,maxBounds:bounds.pad(.5)}).setView([37.568,126.979],15);
+const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+L.rectangle(bounds,{weight:1,fill:false,color:'#718e7b',dashArray:'4 6',interactive:false}).addTo(map);
+const markers = L.layerGroup().addTo(map);
+let reports = [], picking = false, position, selected;
+const notice = message => $('#notice').text(message);
+tiles.once('tileerror', () => notice('배경 지도를 불러오지 못했습니다. 네트워크 연결을 확인하세요.'));
+function render() {
+  const filter = $('#filter').val();
+  $('#total').text(reports.length);
+  const closed = reports.filter(r => r.category).length;
+  $('#done').text(closed);
+  $('#waiting').text(reports.length - closed);
+  markers.clearLayers();
+  const list = $('#list').empty();
+  for (const r of reports) {
+    if ((filter === 'open' && r.category) || (filter === 'closed' && !r.category)) continue;
+    const card = $('<article>').toggleClass('active',selected === r.id).appendTo(list);
+    const head = $('<div class="item-head">').appendTo(card);
+    const marker = L.circleMarker([r.lat,r.lon],{radius:9,color:'#fff',weight:3,
+      fillColor:r.category?'#20745f':'#c17b27',fillOpacity:1}).addTo(markers);
+    function focus() {
+      selected = r.id;
+      $('#list article').removeClass('active');
+      card.addClass('active');
+      card[0].scrollIntoView({block:'nearest'});
+      map.panTo(marker.getLatLng());
+    }
+    marker.on('click', event => { if (!picking) focus(); });
+    $('<button class="pin">').text('#' + r.id + ' 위치').on('click',focus).appendTo(head);
+    $('<span class="status">').addClass(r.category?'closed':'pending')
+      .text(r.category?'확정 · '+r.category:'검토 대기').appendTo(head);
+    $('<p>').text(r.description).appendTo(card);
+    $('<small>').text('AI 추천 '+r.suggestion+' / '+r.evidence).appendTo(card);
+    if (!r.category) {
+      const row = $('<div class="review">').appendTo(card);
+      const select = $('<select aria-label="확정 분류">').appendTo(row);
+      for (const label of ['도로','조명','배수','기타']) $('<option>').text(label).appendTo(select);
+      select.val(r.suggestion === '미분류'?'기타':r.suggestion);
+      $('<button>').text('분류 확정').appendTo(row).on('click',async function(){
+        this.disabled = true;
+        try {
+          await write('/api/reports/'+r.id,'PATCH',{category:select.val()});
+          notice('담당자 분류를 확정했습니다.');
+        } catch(e) { notice(e.status===409?'다른 담당자가 먼저 확정했습니다.':'확정에 실패했습니다.'); }
+        finally { this.disabled=false; await load(); }
+      });
+    }
+  }
+  if (!list.children().length) $('<p class="empty">').text('해당 상태의 민원이 없습니다.').appendTo(list);
+}
+async function load(){
+  try { reports=await $.getJSON('/api/reports'); render(); }
+  catch { notice('접수 내역을 불러오지 못했습니다. 새로고침해 주세요.'); }
+}
+function write(url,method,data){ return $.ajax({url,method,contentType:'application/json',data:JSON.stringify(data)}); }
+$('#filter').on('change',render);
+$('#new').on('click',()=>{
+  picking=!picking;
+  $('#map').toggleClass('picking',picking);
+  $('#new').text(picking?'위치 선택 취소':'＋ 민원 접수');
+  notice(picking?'지도 점선 안에서 현장 위치를 선택하세요.':'');
+  if(picking) $('#map')[0].scrollIntoView({block:'nearest'});
+});
+map.on('click',({latlng})=>{
+  if (!picking) return;
+  if (!bounds.contains(latlng)) return notice('서울 도심 점선 안의 위치를 선택하세요.');
+  position=latlng;
+  $('#new').trigger('click');
+  $('#location').text('선택 위치 · '+latlng.lat.toFixed(5)+', '+latlng.lng.toFixed(5));
+  $('#formError').text('');
+  $('#intake')[0].showModal();
+});
+$('#cancel').on('click',()=>$('#intake')[0].close());
+$('#form').on('submit',async function(e){
+  e.preventDefault();
+  const submit=$(this).find('button:last').prop('disabled',true);
+  try {
+    await write('/api/reports','POST',{description:$('#description').val(),lat:position.lat,lon:position.lng});
+    this.reset(); $('#intake')[0].close(); $('#filter').val('all');
+    notice('민원을 접수했습니다. AI 추천을 검토하세요.'); await load();
+  } catch { $('#formError').text('접수하지 못했습니다. 내용은 공백 제외 양 끝을 정리한 뒤 3~300자여야 합니다.'); }
+  finally { submit.prop('disabled',false); }
+});
+load();

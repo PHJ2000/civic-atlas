@@ -1,0 +1,44 @@
+heat_template_version: 2018-08-31
+description: Civic Atlas single-VM review environment (Ubuntu 24.04)
+parameters:
+  image:
+    type: string
+  flavor:
+    type: string
+  network:
+    type: string
+  external_network:
+    type: string
+  key_name:
+    type: string
+  operator_cidr:
+    type: string
+    description: Operator CIDR for SSH ingress
+resources:
+  access:
+    type: OS::Neutron::SecurityGroup
+    properties:
+      rules:
+        - {direction: ingress, protocol: tcp, port_range_min: 22, port_range_max: 22, remote_ip_prefix: {get_param: operator_cidr}}
+  port:
+    type: OS::Neutron::Port
+    properties:
+      network: {get_param: network}
+      security_groups: [{get_resource: access}]
+  instance:
+    type: OS::Nova::Server
+    properties:
+      image: {get_param: image}
+      flavor: {get_param: flavor}
+      key_name: {get_param: key_name}
+      networks: [{port: {get_resource: port}}]
+      user_data_format: RAW
+      user_data: {get_file: bootstrap.sh}
+  public_ip:
+    type: OS::Neutron::FloatingIP
+    properties:
+      floating_network: {get_param: external_network}
+      port_id: {get_resource: port}
+outputs:
+  ssh_host:
+    value: {get_attr: [public_ip, floating_ip_address]}
