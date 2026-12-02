@@ -14,3 +14,6 @@ MERGE INTO reports (sample_key,description,lat,lon,suggestion,evidence) KEY(samp
  (3,'서울광장 옆 빗물받이가 낙엽에 막혔습니다.',37.5655,126.9787,'배수','유사 사례 · 빗물받이가 막혔어요');
 
 CREATE INDEX IF NOT EXISTS reports_location ON reports(lat, lon);
+
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS stage VARCHAR(8) DEFAULT '접수' NOT NULL;
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS completed_at TIMESTAMP WITH TIME ZONE;

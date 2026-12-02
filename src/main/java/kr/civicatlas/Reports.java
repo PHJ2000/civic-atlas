@@ -9,7 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/reports")
 class Reports {
-    record Report(long id, String description, double lat, double lon, String suggestion, String evidence, String category) {}
+    record Report(long id, String description, double lat, double lon, String suggestion, String evidence, String category, String stage, java.time.OffsetDateTime completedAt) {}
     record Intake(String description, Double lat, Double lon) {}
     record Review(String category) {}
     private final JdbcClient db;
@@ -22,7 +22,7 @@ class Reports {
 
     @GetMapping
     List<Report> list() {
-        return db.sql("SELECT id,description,lat,lon,suggestion,evidence,category FROM reports ORDER BY id DESC")
+        return db.sql("SELECT id,description,lat,lon,suggestion,evidence,category,stage,completed_at FROM reports ORDER BY id DESC")
             .query(Report.class).list();
     }
 
@@ -41,7 +41,7 @@ class Reports {
                     POWER(SIN(RADIANS(lon - :lon) / 2), 2)
                 )) AS distance_meters
                 FROM reports
-                WHERE lat BETWEEN :south AND :north AND lon BETWEEN :west AND :east
+                WHERE stage <> '완료' AND lat BETWEEN :south AND :north AND lon BETWEEN :west AND :east
             ) nearby
             WHERE distance_meters <= 150
             ORDER BY distance_meters, id DESC
@@ -71,6 +71,21 @@ class Reports {
 
     private boolean within(Double value, double min, double max) {
         return value != null && value >= min && value <= max;
+    }
+
+    record Action(String stage) {}
+
+    @PatchMapping("/{id}/stage")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void advance(@PathVariable long id, @RequestBody Action action) {
+        String next = action.stage();
+        if (!"진행".equals(next) && !"완료".equals(next)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        String previous = next.equals("진행") ? "접수" : "진행";
+        int changed = db.sql("""
+            UPDATE reports SET stage=?, completed_at=CASE WHEN ?='완료' THEN CURRENT_TIMESTAMP ELSE NULL END
+            WHERE id=? AND stage=? AND category IS NOT NULL
+            """).params(next, next, id, previous).update();
+        if (changed == 0) throw new ResponseStatusException(HttpStatus.CONFLICT);
     }
 
     @PatchMapping("/{id}")

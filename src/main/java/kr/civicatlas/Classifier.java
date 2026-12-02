@@ -44,6 +44,12 @@ class Classifier {
     }
 
     Prediction classify(String text) {
+        return classify(text, THRESHOLD);
+    }
+
+    static final double THRESHOLD = 0.16;
+
+    Prediction classify(String text, double threshold) {
         var query = vector(text);
         double best = 0;
         Example nearest = null;
@@ -55,7 +61,7 @@ class Classifier {
                 nearest = example;
             }
         }
-        if (best < 0.22 || nearest == null) return new Prediction("미분류", "닮은 사례가 부족합니다");
+        if (best < threshold || nearest == null) return new Prediction("미분류", "닮은 사례가 부족합니다");
         return new Prediction(nearest.label, "유사 사례 · " + nearest.text);
     }
 }

@@ -36,6 +36,22 @@ function render() {
       .text(r.category?'확정 · '+r.category:'검토 대기').appendTo(head);
     $('<p>').text(r.description).appendTo(card);
     $('<small>').text('AI 추천 '+r.suggestion+' / '+r.evidence).appendTo(card);
+    if (r.category) {
+      const action = $('<div class="review">').appendTo(card);
+      $('<small>').text('조치 상태 · ' + r.stage +
+        (r.completedAt ? ' · ' + new Date(r.completedAt).toLocaleString('ko-KR') : '')).appendTo(action);
+      if (r.stage !== '완료') {
+        const next = r.stage === '접수' ? '진행' : '완료';
+        $('<button>').text(next === '진행' ? '조치 시작' : '조치 완료').appendTo(action).on('click', async function(){
+          this.disabled = true;
+          try {
+            await write('/api/reports/'+r.id+'/stage','PATCH',{stage:next});
+            notice('조치 상태를 저장했습니다.');
+          } catch { notice('조치 상태를 저장하지 못했습니다. 현재 상태를 확인하세요.'); }
+          finally { this.disabled = false; await load(); }
+        });
+      }
+    }
     if (!r.category) {
       const row = $('<div class="review">').appendTo(card);
       const select = $('<select aria-label="확정 분류">').appendTo(row);

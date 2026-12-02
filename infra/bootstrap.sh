@@ -5,7 +5,7 @@ apt-get update -q
 apt-get install -y openjdk-17-jre-headless curl
 install -d /opt/civic-atlas
 cd /opt/civic-atlas
-curl -fLsS --retry 4 -o atlas.war https://github.com/PHJ2000/civic-atlas/releases/download/v1.1.0/civic-atlas-1.1.0.war
+curl -fLsS --retry 4 -o atlas.war https://github.com/PHJ2000/civic-atlas/releases/download/v1.2.0/civic-atlas-1.2.0.war
 echo '01c5f1a523274790998ccfec40e210828017b540c5aa0a182935aed54f1fe4d0  atlas.war' | sha256sum -c -
 cat >/etc/systemd/system/civic-atlas.service <<'UNIT'
 [Unit]

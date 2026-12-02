@@ -6,10 +6,10 @@
 
 ## 1분 시연
 
-Java 17 이상에서 [실행 파일](https://github.com/PHJ2000/civic-atlas/releases/download/v1.1.0/civic-atlas-1.1.0.war)을 내려받고 실행합니다.
+Java 17 이상에서 [실행 파일](https://github.com/PHJ2000/civic-atlas/releases/download/v1.2.0/civic-atlas-1.2.0.war)을 내려받고 실행합니다.
 
 ```sh
-java -jar civic-atlas-1.1.0.war
+java -jar civic-atlas-1.2.0.war
 ```
 
 1. 브라우저에서 http://localhost:8080 을 열고 **민원 접수**를 누릅니다.
@@ -45,7 +45,7 @@ JDK 17 이상과 Maven 3.6.3 이상이 필요합니다.
 
 ```sh
 mvn clean verify
-java -jar target/civic-atlas-1.1.0.war
+java -jar target/civic-atlas-1.2.0.war
 ```
 
 [통합 테스트](src/test/java/kr/civicatlas/DeskTest.java)는 분류 수정 후 중복 확정 거절, 관할 밖 접수 거절, 변형 문장 분류와 미분류 처리를 검사합니다.

@@ -51,6 +51,25 @@ class DeskTest {
         mvc.perform(get("/api/reports/nearby?lat=0&lon=0")).andExpect(status().isBadRequest());
     }
 
+    @Test void completedWorkIsRetainedButExcludedFromNearbyCandidates() throws Exception {
+        long id = db.sql("SELECT id FROM reports WHERE sample_key=2").query(Long.class).single();
+        String path = "/api/reports/" + id + "/stage";
+        String nearby = "/api/reports/nearby?lat=37.5699&lon=126.9778";
+        mvc.perform(patch(path).contentType("application/json").content("{\"stage\":\"진행\"}"))
+            .andExpect(status().isConflict());
+        db.sql("UPDATE reports SET category='조명' WHERE id=?").param(id).update();
+        for (String next : new String[]{"진행", "완료"}) {
+            mvc.perform(get(nearby)).andExpect(jsonPath("$[0].id").value(id));
+            mvc.perform(patch(path).contentType("application/json").content("{\"stage\":\"" + next + "\"}"))
+                .andExpect(status().isNoContent());
+        }
+        mvc.perform(get(nearby)).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(patch(path).contentType("application/json").content("{\"stage\":\"완료\"}"))
+            .andExpect(status().isConflict());
+        assertEquals(1, db.sql("SELECT COUNT(*) FROM reports WHERE id=? AND completed_at IS NOT NULL")
+            .param(id).query(Integer.class).single());
+    }
+
     @Test void handlesParaphrasesAndUnseenTopics() {
         assertEquals("도로", classifier.classify("인도 보도블록이 들떠 있어요").category());
         assertEquals("배수", classifier.classify("배수로에 낙엽이 가득해요").category());
