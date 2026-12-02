@@ -6,18 +6,20 @@ const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(map);
 L.rectangle(bounds,{weight:1,fill:false,color:'#718e7b',dashArray:'4 6',interactive:false}).addTo(map);
 const markers = L.layerGroup().addTo(map);
-let reports = [], picking = false, position, selected;
+let facilities = [], reports = [], picking = false, position, selected;
 const notice = message => $('#notice').text(message);
 tiles.once('tileerror', () => notice('배경 지도를 불러오지 못했습니다. 네트워크 연결을 확인하세요.'));
 function render() {
   const filter = $('#filter').val();
-  $('#total').text(reports.length);
-  const closed = reports.filter(r => r.category).length;
+  const facilityId = $('#history').val();
+  const visible = reports.filter(r => !facilityId || r.facilityId === facilityId);
+  $('#total').text(visible.length);
+  const closed = visible.filter(r => r.category).length;
   $('#done').text(closed);
-  $('#waiting').text(reports.length - closed);
+  $('#waiting').text(visible.length - closed);
   markers.clearLayers();
   const list = $('#list').empty();
-  for (const r of reports) {
+  for (const r of visible) {
     if ((filter === 'open' && r.category) || (filter === 'closed' && !r.category)) continue;
     const card = $('<article>').attr('id', 'report-' + r.id).toggleClass('active',selected === r.id).appendTo(list);
     const head = $('<div class="item-head">').appendTo(card);
@@ -34,6 +36,10 @@ function render() {
     $('<button class="pin">').text('#' + r.id + ' 위치').on('click',focus).appendTo(head);
     $('<span class="status">').addClass(r.category?'closed':'pending')
       .text(r.category?'확정 · '+r.category:'검토 대기').appendTo(head);
+    const facility = facilities.find(f => f.id === r.facilityId);
+    if (facility) $('<button class="pin">').text(facility.name + ' · 이력').on('click', () => {
+      $('#filter').val('all'); $('#history').val(facility.id).trigger('change');
+    }).appendTo(card);
     $('<p>').text(r.description).appendTo(card);
     $('<small>').text('AI 추천 '+r.suggestion+' / '+r.evidence).appendTo(card);
     if (r.category) {
@@ -75,6 +81,18 @@ async function load(){
 }
 function write(url,method,data){ return $.ajax({url,method,contentType:'application/json',data:JSON.stringify(data)}); }
 $('#filter').on('change',render);
+let facilityPin;
+$('#history').on('change', function(){
+  if (facilityPin) map.removeLayer(facilityPin);
+  const facility = facilities.find(f => f.id === this.value);
+  if (facility) {
+    facilityPin = L.circleMarker([facility.lat,facility.lon],{radius:15,color:'#3654a3',fill:false})
+      .addTo(map).bindTooltip(document.createTextNode(facility.name));
+    map.panTo(facilityPin.getLatLng());
+    $('#filter').val('all');
+  }
+  render();
+});
 $('#new').on('click',()=>{
   picking=!picking;
   $('#map').toggleClass('picking',picking);
@@ -95,7 +113,7 @@ async function showNearby(point) {
       $('<span>').text(candidate.description).appendTo(button);
       button.on('click', async () => {
         $('#intake')[0].close();
-        $('#filter').val('all');
+        $('#history').val('').trigger('change'); $('#filter').val('all');
         await load();
         $('#report-' + candidate.id + ' .pin').trigger('click').trigger('focus');
       });
@@ -112,6 +130,13 @@ map.on('click',({latlng})=>{
   $('#location').text('선택 위치 · '+latlng.lat.toFixed(5)+', '+latlng.lng.toFixed(5));
   $('#formError').text('');
   $('#intake')[0].showModal();
+  const choices = $('#facility').empty();
+  $('<option>').val('').text('시설 연결 없이 접수').appendTo(choices);
+  const candidates = facilities.filter(f => f.active).map(f => ({
+    facility:f, distance:map.distance(latlng,[f.lat,f.lon])
+  })).filter(item => item.distance <= 150).sort((a,b) => a.distance-b.distance);
+  for (const {facility,distance} of candidates)
+    $('<option>').val(facility.id).text(Math.round(distance)+'m · '+facility.name).appendTo(choices);
   showNearby(latlng);
 });
 $('#cancel').on('click',()=>$('#intake')[0].close());
@@ -119,10 +144,17 @@ $('#form').on('submit',async function(e){
   e.preventDefault();
   const submit=$(this).find('button:last').prop('disabled',true);
   try {
-    await write('/api/reports','POST',{description:$('#description').val(),lat:position.lat,lon:position.lng});
-    this.reset(); $('#intake')[0].close(); $('#filter').val('all');
+    await write('/api/reports','POST',{description:$('#description').val(),lat:position.lat,lon:position.lng,facilityId:$('#facility').val() || null});
+    $('#history').val('').trigger('change'); this.reset(); $('#intake')[0].close(); $('#filter').val('all');
     notice('민원을 접수했습니다. AI 추천을 검토하세요.'); await load();
   } catch { $('#formError').text('접수하지 못했습니다. 내용은 공백 제외 양 끝을 정리한 뒤 3~300자여야 합니다.'); }
   finally { submit.prop('disabled',false); }
 });
-load();
+async function start(){
+  try {
+    facilities = await $.getJSON('/api/facilities');
+    for (const f of facilities) $('<option>').val(f.id).text(f.name + (f.active?'':' · 현재 자료에서 제외')).appendTo('#history');
+  } catch { notice('대여소 목록을 불러오지 못했습니다. 새로고침해 주세요.'); }
+  await load();
+}
+start();

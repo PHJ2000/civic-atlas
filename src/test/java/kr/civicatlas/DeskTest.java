@@ -19,6 +19,27 @@ class DeskTest {
     @Autowired JdbcClient db;
     @Autowired Classifier classifier;
 
+    @Autowired Facilities facilities;
+
+    @Test void stationRefreshPreservesLinkedReportsAndRejectsDistantLinks() throws Exception {
+        var station = facilities.list().stream().filter(Facilities.Facility::active).findFirst().orElseThrow();
+        int count = facilities.list().size();
+        String submission = "{\"description\":\"거치대 수리 요청\",\"facilityId\":\"" + station.id()
+            + "\",\"lat\":" + station.lat() + ",\"lon\":" + station.lon() + "}";
+        mvc.perform(post("/api/reports").contentType("application/json").content(submission))
+            .andExpect(status().isCreated());
+        facilities.run(null);
+        facilities.run(null);
+        assertEquals(count, facilities.list().size());
+        mvc.perform(get("/api/reports")).andExpect(jsonPath("$[0].facilityId").value(station.id()));
+        double distantLat = station.lat() < 37.568 ? 37.575 : 37.561;
+        mvc.perform(post("/api/reports").contentType("application/json")
+            .content(submission.replace("\"lat\":" + station.lat(), "\"lat\":" + distantLat)))
+            .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/reports").contentType("application/json")
+            .content(submission.replace(station.id(), "unknown"))).andExpect(status().isBadRequest());
+    }
+
     @Test void clerkCanOverrideOnlyOnce() throws Exception {
         mvc.perform(post("/api/reports").contentType("application/json")
             .content("{\"description\":\"가로등이 계속 깜빡입니다\",\"lat\":37.568,\"lon\":126.978}"))

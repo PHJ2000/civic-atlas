@@ -4,12 +4,26 @@
 
 ![지도와 접수 목록, AI 추천과 담당자 분류를 함께 보여 주는 관제 화면](docs/desk.png)
 
+## 실제 대여소별 민원과 조치 이력
+
+![광화문역 대여소의 새 민원과 완료 이력](docs/facility-history.png)
+
+[브라우저 시연 영상](https://github.com/PHJ2000/civic-atlas/releases/download/v1.3.0/civic-atlas-facilities.webm) · [원본 네트워크 데이터 — CityBikes, Seoul Bike](https://api.citybik.es/v2/networks/seoul-bike) · [서울시 대여소 데이터 안내](https://data.seoul.go.kr/dataList/OA-15493/A/1/datasetView.do)
+
+2026-12-02 수집한 서울 따릉이 대여소 중 관할 사각 영역 내 50곳의 ID·명칭·좌표를 포함합니다. 시설은 실제 데이터이며 민원과 조치 내역은 시연용입니다. 서버는 번들 스냅샷으로 시작하므로 시연 시 외부 API 키가 필요하지 않습니다.
+
+1. 상단에서 **458. 광화문역 5번출구**를 선택해 위치를 확인합니다.
+2. **민원 접수**를 누르고 해당 위치 근처를 찍습니다. 150m 이내 대여소가 가까운 순으로 표시됩니다. 신고 내용을 보고 연결할 대여소를 직접 고르거나 미연결 상태로 접수합니다.
+3. 분류를 확정하고 조치를 완료합니다. 같은 대여소에 새 민원을 접수한 뒤 시설별 이력을 열면 미완료 민원과 과거 조치 시각을 함께 확인할 수 있습니다.
+
+자료를 갱신하려면 저장소 루트에서 `python3 scripts/refresh_stations.py` 실행 후 다시 빌드합니다. 앱은 시작 시 한 트랜잭션에서 원본의 대여소 ID로 갱신합니다. 같은 스냅샷을 반복 적용해도 중복되지 않으며 빠진 시설은 신규 연결 후보에서 제외하고 이전 이력은 유지합니다.
+
 ## 1분 시연
 
-Java 17 이상에서 [실행 파일](https://github.com/PHJ2000/civic-atlas/releases/download/v1.2.0/civic-atlas-1.2.0.war)을 내려받고 실행합니다.
+Java 17 이상에서 [실행 파일](https://github.com/PHJ2000/civic-atlas/releases/download/v1.3.0/civic-atlas-1.3.0.war)을 내려받고 실행합니다.
 
 ```sh
-java -jar civic-atlas-1.2.0.war
+java -jar civic-atlas-1.3.0.war
 ```
 
 1. 브라우저에서 http://localhost:8080 을 열고 **민원 접수**를 누릅니다.
@@ -68,7 +82,7 @@ JDK 17 이상과 Maven 3.6.3 이상이 필요합니다.
 
 ```sh
 mvn clean verify
-java -jar target/civic-atlas-1.2.0.war
+java -jar target/civic-atlas-1.3.0.war
 ```
 
 [통합 테스트](src/test/java/kr/civicatlas/DeskTest.java)는 분류 수정 후 중복 확정 거절, 관할 밖 접수 거절, 변형 문장 분류와 미분류 처리를 검사합니다.

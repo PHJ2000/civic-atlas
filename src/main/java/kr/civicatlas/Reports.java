@@ -9,8 +9,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/reports")
 class Reports {
-    record Report(long id, String description, double lat, double lon, String suggestion, String evidence, String category, String stage, java.time.OffsetDateTime completedAt) {}
-    record Intake(String description, Double lat, Double lon) {}
+    record Report(long id, String description, double lat, double lon, String suggestion, String evidence, String category, String stage, java.time.OffsetDateTime completedAt, String facilityId) {}
+    record Intake(String description, Double lat, Double lon, String facilityId) {}
     record Review(String category) {}
     private final JdbcClient db;
     private final Classifier classifier;
@@ -22,7 +22,7 @@ class Reports {
 
     @GetMapping
     List<Report> list() {
-        return db.sql("SELECT id,description,lat,lon,suggestion,evidence,category,stage,completed_at FROM reports ORDER BY id DESC")
+        return db.sql("SELECT id,description,lat,lon,suggestion,evidence,category,stage,completed_at,facility_id FROM reports ORDER BY id DESC")
             .query(Report.class).list();
     }
 
@@ -60,8 +60,18 @@ class Reports {
         requireServiceArea(intake.lat, intake.lon);
         if (text.length() < 3 || text.length() > 300) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         var prediction = classifier.classify(text);
-        db.sql("INSERT INTO reports(description,lat,lon,suggestion,evidence) VALUES (?,?,?,?,?)")
-            .params(text, intake.lat, intake.lon, prediction.category(), prediction.evidence()).update();
+        var insert = db.sql("""
+            INSERT INTO reports(description,lat,lon,suggestion,evidence,facility_id)
+            SELECT :text,:lat,:lon,:label,:evidence,:id
+            WHERE :id IS NULL OR EXISTS (
+                SELECT 1 FROM facilities WHERE id=:id AND active AND
+                12742000 * ASIN(SQRT(POWER(SIN(RADIANS(lat-:lat)/2),2) +
+                COS(RADIANS(:lat))*COS(RADIANS(lat))*POWER(SIN(RADIANS(lon-:lon)/2),2))) <= 150
+            )
+            """).param("text", text).param("lat", intake.lat).param("lon", intake.lon)
+            .param("label", prediction.category()).param("evidence", prediction.evidence())
+            .param("id", intake.facilityId, java.sql.Types.VARCHAR);
+        if (insert.update() != 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }
 
     private void requireServiceArea(Double lat, Double lon) {
