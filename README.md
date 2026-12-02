@@ -18,12 +18,20 @@
 
 자료를 갱신하려면 저장소 루트에서 `python3 scripts/refresh_stations.py` 실행 후 다시 빌드합니다. 앱은 시작 시 한 트랜잭션에서 원본의 대여소 ID로 갱신합니다. 같은 스냅샷을 반복 적용해도 중복되지 않으며 빠진 시설은 신규 연결 후보에서 제외하고 이전 이력은 유지합니다.
 
+## 잘못 연결한 시설 정정
+
+신고 카드의 **시설 정정·이력**에서 현재 연결을 확인하고, 신고 지점 150m 이내의 다른 운영 시설 또는 미연결을 선택합니다. 사유를 입력해 저장하면 이전·새 시설, 사유, 변경 시각을 함께 기록합니다. 완료된 신고도 정정할 수 있으며 조치 완료 시각은 유지합니다.
+
+같은 신고의 연결과 변경 기록을 한 트랜잭션으로 저장합니다. 이전 버전을 보고 수정한 요청에는 HTTP 409를 반환하고 화면에서 최신 연결을 다시 불러옵니다.
+
+![시설 연결 정정과 변경 기록](docs/facility-correction.png)
+
 ## 1분 시연
 
-Java 17 이상에서 [실행 파일](https://github.com/PHJ2000/civic-atlas/releases/download/v1.3.0/civic-atlas-1.3.0.war)을 내려받고 실행합니다.
+Java 17 이상에서 [실행 파일](https://github.com/PHJ2000/civic-atlas/releases/download/v1.4.0/civic-atlas-1.4.0.war)을 내려받고 실행합니다.
 
 ```sh
-java -jar civic-atlas-1.3.0.war
+java -jar civic-atlas-1.4.0.war
 ```
 
 1. 브라우저에서 http://localhost:8080 을 열고 **민원 접수**를 누릅니다.
@@ -82,7 +90,7 @@ JDK 17 이상과 Maven 3.6.3 이상이 필요합니다.
 
 ```sh
 mvn clean verify
-java -jar target/civic-atlas-1.3.0.war
+java -jar target/civic-atlas-1.4.0.war
 ```
 
 [통합 테스트](src/test/java/kr/civicatlas/DeskTest.java)는 분류 수정 후 중복 확정 거절, 관할 밖 접수 거절, 변형 문장 분류와 미분류 처리를 검사합니다.

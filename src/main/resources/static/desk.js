@@ -40,6 +40,7 @@ function render() {
     if (facility) $('<button class="pin">').text(facility.name + ' · 이력').on('click', () => {
       $('#filter').val('all'); $('#history').val(facility.id).trigger('change');
     }).appendTo(card);
+    $('<button class="pin">').text('시설 정정·이력').on('click',()=>openCorrection(r)).appendTo(card);
     $('<p>').text(r.description).appendTo(card);
     $('<small>').text('AI 추천 '+r.suggestion+' / '+r.evidence).appendTo(card);
     if (r.category) {
@@ -75,6 +76,55 @@ function render() {
   }
   if (!list.children().length) $('<p class="empty">').text('해당 상태의 민원이 없습니다.').appendTo(list);
 }
+function populateFacilities(choices,latlng) {
+  choices.empty();
+  $('<option>').val('').text('시설 미연결').appendTo(choices);
+  const candidates = facilities.filter(f => f.active).map(f => ({
+    facility:f, distance:map.distance(latlng,[f.lat,f.lon])
+  })).filter(item => item.distance <= 150).sort((a,b) => a.distance-b.distance);
+  for (const {facility,distance} of candidates)
+    $('<option>').val(facility.id).text(Math.round(distance)+'m · '+facility.name).appendTo(choices);
+}
+
+let correcting;
+const stationName = id => facilities.find(f => f.id === id)?.name || id || '미연결';
+async function openCorrection(report) {
+  correcting = report;
+  $('#correctionTitle').text('#'+ report.id +' 시설 연결 정정');
+  $('#currentStation').text('현재 · '+stationName(report.facilityId));
+  populateFacilities($('#replacement'),L.latLng(report.lat,report.lon));
+  if (report.facilityId && !$('#replacement option').toArray().some(o => o.value === report.facilityId))
+    $('<option>').val(report.facilityId).text(stationName(report.facilityId)+' · 기존 연결').appendTo('#replacement');
+  $('#replacement').val(report.facilityId || '');
+  $('#reason').val('');
+  $('#correctionError').text('');
+  const log = $('#changeLog').empty();
+  $('#correction')[0].showModal();
+  try {
+    const changes = await $.getJSON('/api/reports/'+report.id+'/facility-changes');
+    if (correcting !== report) return;
+    if (!changes.length) log.text('아직 정정 기록이 없습니다.');
+    for (const c of changes) {
+      $('<p>').text(stationName(c.previousId)+' → '+stationName(c.nextId)+' · '+c.reason+' · '+
+        new Date(c.changedAt).toLocaleString('ko-KR')).appendTo(log);
+    }
+  } catch { if (correcting === report) log.text('이력을 불러오지 못했습니다.'); }
+}
+$('#closeCorrection').on('click',()=>$('#correction')[0].close());
+$('#correctionForm').on('submit',async function(e){
+  e.preventDefault();
+  const report=correcting;
+  const facilityId=$('#replacement').val() || null;
+  if (facilityId===report.facilityId) return $('#correctionError').text('현재와 다른 시설을 선택하세요.');
+  const save=$('#saveCorrection').prop('disabled',true);
+  try {
+    await write('/api/reports/'+report.id+'/facility','PATCH',{facilityId,version:report.linkVersion,reason:$('#reason').val()});
+    $('#correction')[0].close(); await load(); notice('시설 연결과 정정 기록을 저장했습니다.');
+  } catch(e) {
+    if(e.status===409){ $('#correction')[0].close(); await load(); notice('다른 담당자가 먼저 정정했습니다. 현재 연결을 확인하세요.'); }
+    else $('#correctionError').text('저장하지 못했습니다. 대상 시설과 사유를 확인하세요.');
+  } finally {save.prop('disabled',false);}
+});
 async function load(){
   try { reports=await $.getJSON('/api/reports'); render(); }
   catch { notice('접수 내역을 불러오지 못했습니다. 새로고침해 주세요.'); }
@@ -130,13 +180,7 @@ map.on('click',({latlng})=>{
   $('#location').text('선택 위치 · '+latlng.lat.toFixed(5)+', '+latlng.lng.toFixed(5));
   $('#formError').text('');
   $('#intake')[0].showModal();
-  const choices = $('#facility').empty();
-  $('<option>').val('').text('시설 연결 없이 접수').appendTo(choices);
-  const candidates = facilities.filter(f => f.active).map(f => ({
-    facility:f, distance:map.distance(latlng,[f.lat,f.lon])
-  })).filter(item => item.distance <= 150).sort((a,b) => a.distance-b.distance);
-  for (const {facility,distance} of candidates)
-    $('<option>').val(facility.id).text(Math.round(distance)+'m · '+facility.name).appendTo(choices);
+  populateFacilities($('#facility'),latlng);
   showNearby(latlng);
 });
 $('#cancel').on('click',()=>$('#intake')[0].close());

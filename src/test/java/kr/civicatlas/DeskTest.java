@@ -40,6 +40,22 @@ class DeskTest {
             .content(submission.replace(station.id(), "unknown"))).andExpect(status().isBadRequest());
     }
 
+    @Test void correctionRejectsStaleEditsAndPreservesHistory() throws Exception {
+        long id = db.sql("SELECT id FROM reports WHERE sample_key=2").query(Long.class).single();
+        String path = "/api/reports/" + id + "/facility";
+        String edit = "{\"version\":0,\"facilityId\":\"ST-1611\",\"reason\":\"출구 번호 확인\"}";
+        mvc.perform(patch(path).contentType("application/json").content(edit.replace("ST-1611", "unknown")))
+            .andExpect(status().isBadRequest());
+        mvc.perform(patch(path).contentType("application/json").content(edit)).andExpect(status().isNoContent());
+        mvc.perform(patch(path).contentType("application/json").content(edit)).andExpect(status().isConflict());
+        mvc.perform(patch(path).contentType("application/json").content("{\"version\":1,\"facilityId\":null,\"reason\":\"시설 외부로 확인\"}"))
+            .andExpect(status().isNoContent());
+        mvc.perform(get(path+"-changes")).andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].previousId").value("ST-1611"))
+            .andExpect(jsonPath("$[1].nextId").value("ST-1611"))
+            .andExpect(jsonPath("$[1].changedAt").isNotEmpty());
+    }
+
     @Test void clerkCanOverrideOnlyOnce() throws Exception {
         mvc.perform(post("/api/reports").contentType("application/json")
             .content("{\"description\":\"가로등이 계속 깜빡입니다\",\"lat\":37.568,\"lon\":126.978}"))
