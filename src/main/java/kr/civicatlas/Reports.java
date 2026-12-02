@@ -9,7 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/reports")
 class Reports {
-    record Report(long id, String description, double lat, double lon, String suggestion, String evidence, String category, String stage, java.time.OffsetDateTime completedAt, String facilityId, long linkVersion) {}
+    record Report(long id, String description, double lat, double lon, String suggestion, String evidence, String category, String stage, java.time.OffsetDateTime completedAt, String facilityId, long linkVersion, java.time.OffsetDateTime receivedAt) {}
     record Intake(String description, Double lat, Double lon, String facilityId) {}
     record Review(String category) {}
     private final JdbcClient db;
@@ -22,7 +22,7 @@ class Reports {
 
     @GetMapping
     List<Report> list() {
-        return db.sql("SELECT id,description,lat,lon,suggestion,evidence,category,stage,completed_at,facility_id,link_version FROM reports ORDER BY id DESC")
+        return db.sql("SELECT id,description,lat,lon,suggestion,evidence,category,stage,completed_at,facility_id,link_version,received_at FROM reports ORDER BY id DESC")
             .query(Report.class).list();
     }
 
@@ -77,7 +77,7 @@ class Reports {
         String reason = Objects.toString(edit.reason, "").strip();
         if (reason.isEmpty() || reason.length() > 200 || edit.version == null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        Report current = db.sql("SELECT id,description,lat,lon,suggestion,evidence,category,stage,completed_at,facility_id,link_version FROM reports WHERE id=? FOR UPDATE")
+        Report current = db.sql("SELECT id,description,lat,lon,suggestion,evidence,category,stage,completed_at,facility_id,link_version,received_at FROM reports WHERE id=? FOR UPDATE")
             .param(report).query(Report.class).optional().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (current.linkVersion != edit.version) throw new ResponseStatusException(HttpStatus.CONFLICT);
         if (Objects.equals(current.facilityId, edit.facilityId)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
@@ -97,8 +97,8 @@ class Reports {
         if (text.length() < 3 || text.length() > 300) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         var prediction = classifier.classify(text);
         var insert = db.sql("""
-            INSERT INTO reports(description,lat,lon,suggestion,evidence,facility_id)
-            SELECT :text,:lat,:lon,:label,:evidence,:id
+            INSERT INTO reports(description,lat,lon,suggestion,evidence,facility_id,received_at)
+            SELECT :text,:lat,:lon,:label,:evidence,:id,CURRENT_TIMESTAMP
             WHERE
             """ + ELIGIBLE).param("text", text).param("lat", intake.lat).param("lon", intake.lon)
             .param("label", prediction.category()).param("evidence", prediction.evidence())

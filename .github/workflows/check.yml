@@ -6,10 +6,15 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
       - run: mvn -B verify
+      - name: Rehearse upgrade and backup recovery
+        run: |
+          curl --fail --silent --show-error --location --retry 3 https://github.com/PHJ2000/civic-atlas/releases/download/v1.4.0/civic-atlas-1.4.0.war -o "$RUNNER_TEMP/baseline.war"
+          echo "1b1937bbdf500e9489b044aca8fb0c95bb317c4df418f742302ffeb396ad439d  $RUNNER_TEMP/baseline.war" | sha256sum -c -
+          python3 scripts/verify_upgrade.py "$RUNNER_TEMP/baseline.war" target/*.war

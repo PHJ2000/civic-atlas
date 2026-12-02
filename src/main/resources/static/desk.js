@@ -9,6 +9,13 @@ const markers = L.layerGroup().addTo(map);
 let facilities = [], reports = [], picking = false, position, selected;
 const notice = message => $('#notice').text(message);
 tiles.once('tileerror', () => notice('배경 지도를 불러오지 못했습니다. 네트워크 연결을 확인하세요.'));
+function waitingTime(receivedAt) {
+  const minutes = Math.max(0, Math.floor((Date.now()-Date.parse(receivedAt))/60000));
+  if (minutes < 1) return '방금 접수';
+  if (minutes < 60) return '접수 후 '+minutes+'분';
+  const hours = Math.floor(minutes/60);
+  return hours < 24 ? '접수 후 '+hours+'시간' : '접수 후 '+Math.floor(hours/24)+'일';
+}
 function render() {
   const filter = $('#filter').val();
   const facilityId = $('#history').val();
@@ -19,7 +26,14 @@ function render() {
   $('#waiting').text(visible.length - closed);
   markers.clearLayers();
   const list = $('#list').empty();
+  // Imported reports predate timestamps. Show these first, in original intake order.
+  if (filter === 'queue') visible.sort((a,b) => {
+    if (!a.receivedAt || !b.receivedAt)
+      return Number(!!a.receivedAt) - Number(!!b.receivedAt) || a.id - b.id;
+    return Date.parse(a.receivedAt) - Date.parse(b.receivedAt) || a.id - b.id;
+  });
   for (const r of visible) {
+    if (filter === 'queue' && r.stage === '완료') continue;
     if ((filter === 'open' && r.category) || (filter === 'closed' && !r.category)) continue;
     const card = $('<article>').attr('id', 'report-' + r.id).toggleClass('active',selected === r.id).appendTo(list);
     const head = $('<div class="item-head">').appendTo(card);
@@ -36,6 +50,10 @@ function render() {
     $('<button class="pin">').text('#' + r.id + ' 위치').on('click',focus).appendTo(head);
     $('<span class="status">').addClass(r.category?'closed':'pending')
       .text(r.category?'확정 · '+r.category:'검토 대기').appendTo(head);
+    if (filter === 'queue' && r.receivedAt)
+      $('<span class="queue-age">').text(waitingTime(r.receivedAt)).appendTo(head);
+    $('<small>').addClass('received').text(r.receivedAt ? '접수 · '+new Date(r.receivedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST'
+      : '이전 자료 · 접수 시각 미기록').appendTo(card);
     const facility = facilities.find(f => f.id === r.facilityId);
     if (facility) $('<button class="pin">').text(facility.name + ' · 이력').on('click', () => {
       $('#filter').val('all'); $('#history').val(facility.id).trigger('change');

@@ -4,6 +4,37 @@
 
 ![지도와 접수 목록, AI 추천과 담당자 분류를 함께 보여 주는 관제 화면](docs/desk.png)
 
+## 운영 대기열과 복구 검증
+
+접수 내역에서 **미완료 · 오래된 순**을 선택합니다. 조치가 끝난 민원은 대기열과 지도에서 빠지고 전체 이력에는 남습니다. 시설을 지정해 해당 대여소의 미완료 건만 볼 수 있습니다. 신규 접수 시각은 DB가 기록하며 화면에 한국 시간으로 표시합니다. 이전 버전의 민원과 시연용 기본 자료는 접수 시각이 없어 맨 앞에서 접수 번호순으로 정렬합니다. 대기 시간은 화면을 다시 표시하는 시점을 기준으로 계산합니다.
+
+![기존 자료와 새 민원을 함께 처리하는 운영 대기열](docs/operations-queue.png)
+
+[운영 대기열 시연 영상](https://github.com/PHJ2000/civic-atlas/releases/download/v1.5.0/civic-atlas-operations.webm)
+
+### 로컬 백업과 복구
+
+파일 DB를 사용하는 한 대의 서버용 절차입니다. 앱을 정상 종료한 뒤 해당 데이터 파일에 접근 가능한 계정으로 실행합니다. Java와 Python 3가 필요합니다. 아래 예시는 저장소 루트에서 빌드한 WAR와 기본 DB를 사용합니다.
+
+```sh
+mkdir -p backups recovery
+python3 scripts/atlas_backup.py backup target/civic-atlas-1.5.0.war data/atlas.mv.db backups/atlas.zip
+python3 scripts/atlas_backup.py restore backups/atlas.zip recovery/atlas.mv.db
+ATLAS_DATA="$PWD/recovery/atlas" java -jar target/civic-atlas-1.5.0.war
+```
+
+백업은 WAR에 포함된 동일 버전의 H2로 DB를 열어 생성합니다. 복구는 ZIP 무결성을 검사한 뒤 새 파일에만 게시합니다. 두 명령 모두 대상이 이미 있으면 종료합니다. 복구 경로에서 앱을 열고 신고·시설 정정 이력을 확인한 뒤 사용할 DB 경로를 선택합니다. VM 장애에도 대비하려면 백업을 별도 저장소에 보관해야 합니다.
+
+### 업그레이드 리허설
+
+```sh
+curl -fLsS https://github.com/PHJ2000/civic-atlas/releases/download/v1.4.0/civic-atlas-1.4.0.war -o /tmp/civic-atlas-1.4.0.war
+mvn clean verify
+python3 scripts/verify_upgrade.py /tmp/civic-atlas-1.4.0.war target/civic-atlas-1.5.0.war
+```
+
+리허설은 임시 DB에서 v1.4.0을 기동해 민원 접수·시설 정정·조치 완료를 수행합니다. 새 WAR로 업그레이드한 뒤 기존 필드와 정정 기록을 대조하고, 신규 접수 시각을 확인합니다. 백업 복구 후 별도 서버를 시작해 데이터를 다시 대조합니다. 기존 DB 덮어쓰기와 손상된 백업 복구의 거절도 검사합니다. GitHub Actions에서 같은 절차를 실행합니다.
+
 ## 실제 대여소별 민원과 조치 이력
 
 ![광화문역 대여소의 새 민원과 완료 이력](docs/facility-history.png)
@@ -28,10 +59,10 @@
 
 ## 1분 시연
 
-Java 17 이상에서 [실행 파일](https://github.com/PHJ2000/civic-atlas/releases/download/v1.4.0/civic-atlas-1.4.0.war)을 내려받고 실행합니다.
+Java 17 이상에서 [실행 파일](https://github.com/PHJ2000/civic-atlas/releases/download/v1.5.0/civic-atlas-1.5.0.war)을 내려받고 실행합니다.
 
 ```sh
-java -jar civic-atlas-1.4.0.war
+java -jar civic-atlas-1.5.0.war
 ```
 
 1. 브라우저에서 http://localhost:8080 을 열고 **민원 접수**를 누릅니다.
@@ -90,7 +121,7 @@ JDK 17 이상과 Maven 3.6.3 이상이 필요합니다.
 
 ```sh
 mvn clean verify
-java -jar target/civic-atlas-1.4.0.war
+java -jar target/civic-atlas-1.5.0.war
 ```
 
 [통합 테스트](src/test/java/kr/civicatlas/DeskTest.java)는 분류 수정 후 중복 확정 거절, 관할 밖 접수 거절, 변형 문장 분류와 미분류 처리를 검사합니다.

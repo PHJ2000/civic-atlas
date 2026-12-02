@@ -8,7 +8,7 @@
 <label class="facility-filter">시설별 민원 이력 <select id="history"><option value="">전체 시설 및 미연결 신고</option></select></label>
 <section class="stats" aria-label="민원 통계"><div>전체 민원<b id="total">–</b></div><div>검토 대기<b id="waiting">–</b></div><div>분류 확정<b id="done">–</b></div></section>
 <div class="workspace"><section class="panel"><h2>민원 분포 <small>${district}</small></h2><div id="map" aria-label="민원 위치 지도"></div><div class="legend"><span>● 검토 대기</span> <span>● 분류 확정</span></div></section>
-<section class="panel"><h2>접수 내역 <select id="filter" aria-label="검토 상태"><option value="all">전체 상태</option><option value="open">검토 대기</option><option value="closed">분류 확정</option></select></h2><div id="list"></div></section></div>
+<section class="panel"><h2>접수 내역 <select id="filter" aria-label="검토 상태"><option value="all">전체 상태</option><option value="queue">미완료 · 오래된 순</option><option value="open">검토 대기</option><option value="closed">분류 확정</option></select></h2><div id="list"></div></section></div>
 <p id="notice" role="status"></p></main>
 <dialog id="correction"><form id="correctionForm">
 <h2 id="correctionTitle">시설 연결 정정</h2><p id="currentStation"></p>
