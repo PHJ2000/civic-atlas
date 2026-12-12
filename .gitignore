@@ -5,3 +5,7 @@
 .classpath
 .project
 .settings/
+/backups/
+/recovery/
+*.mv.db
+*.trace.db

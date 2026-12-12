@@ -4,6 +4,41 @@
 
 ![지도와 접수 목록, AI 추천과 담당자 분류를 함께 보여 주는 관제 화면](docs/desk.png)
 
+## 1.6.0 · 현장 배정과 인수인계
+
+JDK 17 이상과 Maven으로 이 브랜치의 실행 파일을 만듭니다. 아래의 기존 1.5.0 릴리스와 OpenStack 설치 스크립트는 이전 배포본입니다.
+
+```sh
+mvn clean verify
+node --test scripts/test_queue.cjs
+java -jar target/civic-atlas-1.6.0.war
+```
+
+[운영실 열기](http://localhost:8080)에서 시설을 고르거나 신고를 검색합니다. 지도 점선 안을 누르거나 지도를 이동하고 **지도 중심에 접수**를 선택합니다.
+
+![민원 담당 팀을 검색하고 기한이 지난 건만 골라 본 운영실](docs/dispatch.png)
+
+1. **배정·기록**에서 담당자 또는 팀, 기한, 긴급 여부와 인수인계 메모를 저장합니다. 담당을 비워 배정을 해제하거나 메모만 추가할 수도 있습니다.
+2. 상단 통계는 선택한 시설과 검색어에 해당하는 전체 내역입니다. **미배정**이나 **기한 경과**를 누르면 미완료 건으로 지도와 목록을 좁힙니다. 마감일은 서울 날짜가 바뀐 후에 경과로 표시합니다. **새로고침**으로 다른 창의 변경을 가져옵니다.
+3. 분류 확정 후 조치를 시작하고 완료 내용을 남깁니다. 완료한 건은 **업무 이력**으로 다시 볼 수 있습니다. 같은 민원을 두 창에서 고치면 먼저 저장한 변경을 유지합니다.
+4. **목록 CSV**는 현재 필터와 검색에 맞는 항목만 내려받습니다. 신고 원문과 담당자 정보가 포함되므로 보관과 공유에 주의하세요.
+
+### 시연 자료 없는 장부
+
+```sh
+ATLAS_SAMPLES=false ATLAS_DATA="$PWD/data/operations" java -jar target/civic-atlas-1.6.0.war
+```
+
+새 DB를 지정하고 매번 같은 설정으로 실행합니다. 기본 시연 모드는 예시 민원 세 건을 추가합니다. 옵션을 끄면 기존 민원을 지우지 않고 추가만 건너뜁니다. 이전 버전의 민원은 담당·기한 미지정 상태에서 시작하며 과거 업무 이력을 임의로 만들지 않습니다.
+
+이 버전은 한 운영실의 로컬 또는 SSH 터널 사용을 전제로 합니다. 담당자명은 업무용 표기이며 로그인 계정이나 본인 인증 기록이 아닙니다. 공개 인터넷에 직접 노출하지 마세요. 지도 타일은 OpenStreetMap에서 받아오며 신고 본문과 업무 메모는 로컬 서버에 저장합니다.
+
+### API 변경
+
+- `PATCH /api/reports/{id}/dispatch`에서 목록의 workVersion을 version으로 보내고 assignee, dueOn(YYYY-MM-DD), urgent, note를 함께 보냅니다. 담당·기한은 null로 비울 수 있고 메모는 1~400자입니다.
+- `PATCH /api/reports/{id}/stage`는 stage와 version, 선택 메모 note를 받습니다. 이전 클라이언트는 배정 변경이 없는 민원에 한해 version 생략이 가능합니다. 업무 저장과 상태 전환은 같은 버전과 행 잠금을 사용합니다. 충돌 시 409를 반환합니다.
+- `GET /api/reports/{id}/work-history`로 담당·기한·우선순위·메모·조치 시각을 최신 순서로 확인합니다. 시설 정정은 기존 linkVersion을 별도로 사용합니다.
+
 ## 운영 대기열과 복구 검증
 
 접수 내역에서 **미완료 · 오래된 순**을 선택합니다. 조치가 끝난 민원은 대기열과 지도에서 빠지고 전체 이력에는 남습니다. 시설을 지정해 해당 대여소의 미완료 건만 볼 수 있습니다. 신규 접수 시각은 DB가 기록하며 화면에 한국 시간으로 표시합니다. 이전 버전의 민원과 시연용 기본 자료는 접수 시각이 없어 맨 앞에서 접수 번호순으로 정렬합니다. 대기 시간은 화면을 다시 표시하는 시점을 기준으로 계산합니다.
@@ -18,9 +53,9 @@
 
 ```sh
 mkdir -p backups recovery
-python3 scripts/atlas_backup.py backup target/civic-atlas-1.5.0.war data/atlas.mv.db backups/atlas.zip
+python3 scripts/atlas_backup.py backup target/civic-atlas-1.6.0.war data/atlas.mv.db backups/atlas.zip
 python3 scripts/atlas_backup.py restore backups/atlas.zip recovery/atlas.mv.db
-ATLAS_DATA="$PWD/recovery/atlas" java -jar target/civic-atlas-1.5.0.war
+ATLAS_DATA="$PWD/recovery/atlas" java -jar target/civic-atlas-1.6.0.war
 ```
 
 백업은 WAR에 포함된 동일 버전의 H2로 DB를 열어 생성합니다. 복구는 ZIP 무결성을 검사한 뒤 새 파일에만 게시합니다. 두 명령 모두 대상이 이미 있으면 종료합니다. 복구 경로에서 앱을 열고 신고·시설 정정 이력을 확인한 뒤 사용할 DB 경로를 선택합니다. VM 장애에도 대비하려면 백업을 별도 저장소에 보관해야 합니다.
@@ -30,10 +65,10 @@ ATLAS_DATA="$PWD/recovery/atlas" java -jar target/civic-atlas-1.5.0.war
 ```sh
 curl -fLsS https://github.com/PHJ2000/civic-atlas/releases/download/v1.4.0/civic-atlas-1.4.0.war -o /tmp/civic-atlas-1.4.0.war
 mvn clean verify
-python3 scripts/verify_upgrade.py /tmp/civic-atlas-1.4.0.war target/civic-atlas-1.5.0.war
+python3 scripts/verify_upgrade.py /tmp/civic-atlas-1.4.0.war target/civic-atlas-1.6.0.war
 ```
 
-리허설은 임시 DB에서 v1.4.0을 기동해 민원 접수·시설 정정·조치 완료를 수행합니다. 새 WAR로 업그레이드한 뒤 기존 필드와 정정 기록을 대조하고, 신규 접수 시각을 확인합니다. 백업 복구 후 별도 서버를 시작해 데이터를 다시 대조합니다. 기존 DB 덮어쓰기와 손상된 백업 복구의 거절도 검사합니다. GitHub Actions에서 같은 절차를 실행합니다.
+리허설은 임시 DB에서 v1.4.0을 기동해 민원 접수·시설 정정·조치 완료를 수행합니다. 새 WAR로 업그레이드한 뒤 기존 필드와 정정 기록을 대조하고, 신규 접수 시각과 배정 이력을 확인합니다. 백업 복구 후 별도 서버를 시작해 데이터를 다시 대조합니다. 기존 DB 덮어쓰기와 손상된 백업 복구의 거절도 검사합니다. GitHub Actions에서 같은 절차를 실행합니다.
 
 ## 실제 대여소별 민원과 조치 이력
 
@@ -57,7 +92,7 @@ python3 scripts/verify_upgrade.py /tmp/civic-atlas-1.4.0.war target/civic-atlas-
 
 ![시설 연결 정정과 변경 기록](docs/facility-correction.png)
 
-## 1분 시연
+## 이전 릴리스 1.5.0 시연
 
 Java 17 이상에서 [실행 파일](https://github.com/PHJ2000/civic-atlas/releases/download/v1.5.0/civic-atlas-1.5.0.war)을 내려받고 실행합니다.
 
@@ -121,7 +156,7 @@ JDK 17 이상과 Maven 3.6.3 이상이 필요합니다.
 
 ```sh
 mvn clean verify
-java -jar target/civic-atlas-1.5.0.war
+java -jar target/civic-atlas-1.6.0.war
 ```
 
 [통합 테스트](src/test/java/kr/civicatlas/DeskTest.java)는 분류 수정 후 중복 확정 거절, 관할 밖 접수 거절, 변형 문장 분류와 미분류 처리를 검사합니다.

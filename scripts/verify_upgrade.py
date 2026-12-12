@@ -1,4 +1,4 @@
-"""Rehearse a v1.4.0 upgrade on disposable data using two executable WARs."""
+"""Rehearse a v1.4.0 or v1.5.0 upgrade on disposable data using two executable WARs."""
 import argparse
 from contextlib import contextmanager
 import json
@@ -64,10 +64,19 @@ def rehearsal(old, new, root):
         changes = api(base, rid + "/facility-changes")
     with server(new, db) as base:
         migrated = api(base, "")
-        assert all(row["receivedAt"] is None for row in migrated)
-        assert [{k:v for k,v in row.items() if k != "receivedAt"} for row in migrated] == old_rows
+        assert len(migrated) == len(old_rows)
+        for row, prior in zip(migrated, old_rows):
+            assert {k: row[k] for k in prior} == prior
+            assert row["receivedAt"] == prior.get("receivedAt")
+            assert row["workVersion"] == 0 and not row["urgent"]
+            assert row["assignee"] is None and row["dueOn"] is None
         assert api(base, rid + "/facility-changes") == changes
         api(base, "", "POST", {"description":"보도블록 파손", "lat":37.5699, "lon":126.9778})
+        new_rid = "/" + str(api(base, "")[0]["id"])
+        api(base, new_rid + "/dispatch", "PATCH", {
+            "version":0, "assignee":"현장 1팀", "dueOn":"2026-12-17", "urgent":True, "note":"보도 확인"})
+        work = api(base, new_rid + "/work-history")
+        assert work[0]["note"] == "보도 확인"
         expected = api(base, "")
         assert expected[0]["receivedAt"]
     backup = root / "backup.zip"
@@ -85,7 +94,8 @@ def rehearsal(old, new, root):
     with server(new, restored) as base:
         assert api(base, "") == expected
         assert api(base, rid + "/facility-changes") == changes
-    print("PASS: v1.4.0 upgrade, timestamps, facility changes and restored report history")
+        assert api(base, new_rid + "/work-history") == work
+    print(f"PASS: {old.name} upgrade, timestamps, facility changes, work history and restored reports")
 
 
 if __name__ == "__main__":

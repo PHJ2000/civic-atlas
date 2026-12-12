@@ -8,11 +8,6 @@ CREATE TABLE IF NOT EXISTS reports (
  category VARCHAR(12),
  sample_key INTEGER UNIQUE
 );
-MERGE INTO reports (sample_key,description,lat,lon,suggestion,evidence) KEY(sample_key) VALUES
- (1,'덕수궁 돌담길 보도블록이 들떠 있습니다.',37.5656,126.9739,'도로','유사 사례 · 보도블록이 들떴어요'),
- (2,'청계광장 입구 가로등이 밤에도 꺼져 있습니다.',37.5699,126.9778,'조명','유사 사례 · 가로등이 꺼져 있어요'),
- (3,'서울광장 옆 빗물받이가 낙엽에 막혔습니다.',37.5655,126.9787,'배수','유사 사례 · 빗물받이가 막혔어요');
-
 CREATE INDEX IF NOT EXISTS reports_location ON reports(lat, lon);
 
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS stage VARCHAR(8) DEFAULT '접수' NOT NULL;
@@ -35,3 +30,20 @@ CREATE TABLE IF NOT EXISTS facility_changes (
 );
 
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS received_at TIMESTAMP WITH TIME ZONE;
+
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS assignee VARCHAR(60);
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS due_on DATE;
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS urgent BOOLEAN DEFAULT FALSE NOT NULL;
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS work_version BIGINT DEFAULT 0 NOT NULL;
+CREATE TABLE IF NOT EXISTS work_history (
+ report_id BIGINT NOT NULL REFERENCES reports(id),
+ revision BIGINT NOT NULL,
+ action VARCHAR(16) NOT NULL,
+ stage VARCHAR(8) NOT NULL,
+ assignee VARCHAR(60),
+ due_on DATE,
+ urgent BOOLEAN NOT NULL,
+ note VARCHAR(400) NOT NULL,
+ changed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+ PRIMARY KEY(report_id,revision)
+);

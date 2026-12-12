@@ -1,5 +1,7 @@
 package kr.civicatlas;
 
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -9,7 +11,16 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/reports")
 class Reports {
-    record Report(long id, String description, double lat, double lon, String suggestion, String evidence, String category, String stage, java.time.OffsetDateTime completedAt, String facilityId, long linkVersion, java.time.OffsetDateTime receivedAt) {}
+    static final String SELECT_REPORT = """
+        SELECT id, description, lat, lon, suggestion, evidence, category, stage, completed_at,
+               facility_id, link_version, received_at, assignee, due_on, urgent, work_version
+        FROM reports
+        """;
+
+    record Report(long id, String description, double lat, double lon, String suggestion, String evidence,
+                  String category, String stage, OffsetDateTime completedAt, String facilityId,
+                  long linkVersion, OffsetDateTime receivedAt, String assignee, LocalDate dueOn,
+                  boolean urgent, long workVersion) {}
     record Intake(String description, Double lat, Double lon, String facilityId) {}
     record Review(String category) {}
     private final JdbcClient db;
@@ -22,7 +33,7 @@ class Reports {
 
     @GetMapping
     List<Report> list() {
-        return db.sql("SELECT id,description,lat,lon,suggestion,evidence,category,stage,completed_at,facility_id,link_version,received_at FROM reports ORDER BY id DESC")
+        return db.sql(SELECT_REPORT + " ORDER BY id DESC")
             .query(Report.class).list();
     }
 
@@ -77,7 +88,7 @@ class Reports {
         String reason = Objects.toString(edit.reason, "").strip();
         if (reason.isEmpty() || reason.length() > 200 || edit.version == null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        Report current = db.sql("SELECT id,description,lat,lon,suggestion,evidence,category,stage,completed_at,facility_id,link_version,received_at FROM reports WHERE id=? FOR UPDATE")
+        Report current = db.sql(SELECT_REPORT + " WHERE id=? FOR UPDATE")
             .param(report).query(Report.class).optional().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (current.linkVersion != edit.version) throw new ResponseStatusException(HttpStatus.CONFLICT);
         if (Objects.equals(current.facilityId, edit.facilityId)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
@@ -113,21 +124,6 @@ class Reports {
 
     private boolean within(Double value, double min, double max) {
         return value != null && value >= min && value <= max;
-    }
-
-    record Action(String stage) {}
-
-    @PatchMapping("/{id}/stage")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void advance(@PathVariable long id, @RequestBody Action action) {
-        String next = action.stage();
-        if (!"진행".equals(next) && !"완료".equals(next)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        String previous = next.equals("진행") ? "접수" : "진행";
-        int changed = db.sql("""
-            UPDATE reports SET stage=?, completed_at=CASE WHEN ?='완료' THEN CURRENT_TIMESTAMP ELSE NULL END
-            WHERE id=? AND stage=? AND category IS NOT NULL
-            """).params(next, next, id, previous).update();
-        if (changed == 0) throw new ResponseStatusException(HttpStatus.CONFLICT);
     }
 
     @PatchMapping("/{id}")
