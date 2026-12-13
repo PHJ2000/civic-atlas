@@ -1,10 +1,11 @@
 """Offline H2 backup and restore. Destinations must be new files."""
+
 import argparse
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 from zipfile import ZipFile
 
 
@@ -16,14 +17,33 @@ def archive(source, destination, war):
     with tempfile.TemporaryDirectory(dir=destination.parent) as work:
         root = Path(work)
         with ZipFile(war) as bundle:
-            jar, = [n for n in bundle.namelist() if n.startswith("WEB-INF/lib/h2-") and n.endswith(".jar")]
+            (jar,) = [
+                n
+                for n in bundle.namelist()
+                if n.startswith("WEB-INF/lib/h2-") and n.endswith(".jar")
+            ]
             with bundle.open(jar) as src, (root / "h2.jar").open("wb") as out:
                 shutil.copyfileobj(src, out)
         # Opening via H2 obtains its database lock. IFEXISTS prevents accidental creation.
         url = "jdbc:h2:file:" + str(source)[:-6] + ";IFEXISTS=TRUE"
-        subprocess.run(["java", "-cp", str(root / "h2.jar"), "org.h2.tools.Shell",
-                        "-url", url, "-user", "", "-password", "", "-sql", "BACKUP TO 'snapshot.zip'"],
-                       cwd=root, check=True)
+        subprocess.run(
+            [
+                "java",
+                "-cp",
+                str(root / "h2.jar"),
+                "org.h2.tools.Shell",
+                "-url",
+                url,
+                "-user",
+                "",
+                "-password",
+                "",
+                "-sql",
+                "BACKUP TO 'snapshot.zip'",
+            ],
+            cwd=root,
+            check=True,
+        )
         snapshot = root / "snapshot.zip"
         with ZipFile(snapshot) as backup:
             validate(backup)
@@ -32,8 +52,12 @@ def archive(source, destination, war):
 
 
 def validate(backup):
-    entry, = backup.infolist()
-    if not entry.filename.endswith(".mv.db") or entry.file_size == 0 or backup.testzip():
+    (entry,) = backup.infolist()
+    if (
+        not entry.filename.endswith(".mv.db")
+        or entry.file_size == 0
+        or backup.testzip()
+    ):
         raise ValueError("Invalid single-database backup")
     return entry
 
@@ -41,7 +65,10 @@ def validate(backup):
 def restore(source, destination):
     if not destination.name.endswith(".mv.db"):
         raise ValueError("Restore destination must end in .mv.db")
-    with ZipFile(source) as backup, tempfile.TemporaryDirectory(dir=destination.parent) as work:
+    with (
+        ZipFile(source) as backup,
+        tempfile.TemporaryDirectory(dir=destination.parent) as work,
+    ):
         entry = validate(backup)
         staged = Path(work) / "restored"
         with backup.open(entry) as src, staged.open("xb") as out:

@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Civic Atlas · 시설 민원 관제</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/webjars/leaflet/1.9.4/leaflet.css" />
+    <link rel="stylesheet" href="/access.css" />
+    <link rel="stylesheet" href="/desk.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">본문으로 이동</a>
+    <header>
+      <div class="bar">
+        <a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="" />Civic Atlas</a>
+        <nav aria-label="업무">
+          <button id="boardTab" data-view="board" aria-current="page">민원 관제</button>
+          <button id="briefTab" data-view="brief">교대 보고서</button>
+          <button id="teamTab" data-view="team" hidden>팀 관리</button>
+        </nav>
+        <div id="identity">
+          <span id="demo" hidden>시연용 · 종료 시 초기화</span>
+          <button id="account" class="link" hidden></button
+          ><button id="logout" class="quiet small" hidden>로그아웃</button>
+        </div>
+      </div>
+    </header>
+    <main id="main">
+      <noscript>이 운영실에는 자바스크립트가 필요합니다.</noscript>
+      <div id="expired" class="message" role="alert" hidden>
+        세션이 만료됐거나 권한이 변경됐습니다. 내용을 별도로 보관하고
+        <a href="/login.html" target="_blank" rel="noopener">새 창에서 다시 로그인</a>한 뒤 이 화면을
+        새로고침하세요.
+      </div>
+      <section id="board" aria-labelledby="boardTitle">
+        <div class="heading">
+          <div>
+            <div class="overline">서울 도심 &nbsp;/&nbsp; 시설 관리</div>
+            <h1 id="boardTitle">시설 민원 관제</h1>
+          </div>
+          <div class="actions">
+            <button class="quiet" id="reload">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M19 10a7 7 0 1 0 .2 4M19 4v6h-6" /></svg
+              >새로고침
+            </button>
+            <button id="new" hidden>＋ 민원 접수</button>
+          </div>
+        </div>
+        <section class="stats" aria-label="민원 통계">
+          <button class="indicator" data-show="all" aria-pressed="true">
+            <span>전체 민원</span><b id="total">–</b>
+          </button>
+          <button class="indicator" data-show="open" aria-pressed="false">
+            <span>검토 대기</span><b id="waiting">–</b>
+          </button>
+          <button class="indicator" data-show="unassigned" aria-pressed="false">
+            <span>미배정</span><b id="unassigned">–</b>
+          </button>
+          <button class="indicator" data-show="urgent" aria-pressed="false">
+            <span>긴급</span><b id="urgentCount">–</b>
+          </button>
+          <button class="indicator" data-show="overdue" aria-pressed="false">
+            <span>기한 경과</span><b id="overdue">–</b>
+          </button>
+          <button class="indicator" data-show="finished" aria-pressed="false">
+            <span>조치 완료</span><b id="finished">–</b>
+          </button>
+        </section>
+        <div class="toolbar">
+          <label class="search"
+            ><span class="sr">검색</span
+            ><svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="10" cy="10" r="6.5" />
+              <path d="m15 15 6 6" />
+            </svg>
+            <input type="search" id="query" maxlength="100" placeholder="신고 내용, 담당자, #번호 검색"
+          /></label>
+          <label
+            ><span class="sr">시설별 민원 이력</span>
+            <select id="history">
+              <option value="">전체 시설</option>
+              <option value="-">시설 미연결</option>
+            </select>
+          </label>
+          <button class="quiet" id="when" aria-controls="dates" aria-expanded="false">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="3" y="5" width="18" height="16" rx="3" />
+              <path d="M7 3v4m10-4v4M3 10h18" /></svg
+            ><span>접수 기간</span>
+          </button>
+          <button id="csv" class="quiet" disabled>
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+            >목록 CSV
+          </button>
+          <button id="clear" class="link" hidden>초기화</button>
+        </div>
+        <div id="dates" hidden>
+          <label>시작일<input type="date" id="since" min="1900-01-01" max="9999-12-31" /></label>
+          <label>종료일<input type="date" id="until" min="1900-01-01" max="9999-12-31" /></label>
+          <button class="quiet" id="clearDates">전체 기간</button
+          ><small>서울 날짜 기준 · 기간을 고르면 접수 시각이 없는 건은 제외됩니다.</small>
+        </div>
+        <div class="workspace">
+          <section class="panel mapPanel">
+            <div class="cap">
+              <h2>민원 분포</h2>
+              <div class="actions">
+                <button class="link" id="resetMap">관할 전체</button
+                ><button class="quiet small" id="center" hidden>지도 중심에 접수</button>
+              </div>
+            </div>
+            <div class="mapContainer">
+              <div id="map" role="region" aria-label="서울 도심 민원 위치 지도"></div>
+              <span id="cross" aria-hidden="true"></span
+              ><button id="zoneClear" class="quiet small" hidden>구역 해제 ×</button>
+            </div>
+            <div class="legend">
+              <span>검토 대기</span><span>분류 확정</span><span>긴급·기한 경과</span><span>조치 완료</span>
+            </div>
+            <div class="source">
+              <label><input type="checkbox" id="showStations" />대여소</label>
+              <span
+                ><a href="/streets/README.txt" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+                · <a href="/streets/seoul.json" download>ODbL 데이터</a></span
+              >
+            </div>
+          </section>
+          <section class="panel inbox">
+            <div class="cap">
+              <h2>접수 내역 <small id="count" aria-live="polite"></small></h2>
+              <select id="filter" aria-label="검토 상태">
+                <option value="all">전체 상태</option>
+                <option value="queue">미완료 · 오래된 순</option>
+                <option value="unassigned">미완료 · 미배정</option>
+                <option value="urgent">미완료 · 긴급</option>
+                <option value="today">오늘 마감</option>
+                <option value="overdue">기한 경과</option>
+                <option value="finished">조치 완료</option>
+                <option value="open">검토 대기</option>
+                <option value="closed">분류 확정</option>
+              </select>
+            </div>
+            <div id="list" tabindex="0" role="region" aria-label="신고 내역">목록을 불러오는 중입니다.</div>
+            <div class="pagination" id="pager" hidden>
+              <button class="quiet small" id="prev">이전</button><span id="page"></span
+              ><button class="quiet small" id="next">다음</button>
+            </div>
+          </section>
+        </div>
+      </section>
+      <section id="brief" hidden aria-labelledby="briefTitle">
+        <div class="heading">
+          <div>
+            <div class="overline">서울 도심 &nbsp;/&nbsp; 인수인계</div>
+            <h1 id="briefTitle">교대 보고서</h1>
+          </div>
+          <div class="actions noprint">
+            <button id="briefBack" class="quiet">조회 조건 변경</button>
+            <button id="print" disabled>인쇄 · PDF 저장</button>
+          </div>
+        </div>
+        <div id="briefSummary"></div>
+        <div id="briefData"></div>
+      </section>
+      <section id="team" hidden aria-labelledby="teamTitle">
+        <div class="heading">
+          <div>
+            <div class="overline">서울 도심 &nbsp;/&nbsp; 관리자 전용</div>
+            <h1 id="teamTitle">팀 관리</h1>
+          </div>
+          <button id="teamReload" class="quiet">팀 새로고침</button>
+        </div>
+        <div class="panel roomy">
+          <h2>팀원 초대</h2>
+          <form id="invite">
+            <label
+              >아이디<input
+                required
+                name="login"
+                maxlength="32"
+                minlength="3"
+                placeholder="예) seoul01"
+                pattern="[a-z][a-z0-9._\-]{2,31}"
+                title="영문 소문자로 시작하는 3~32자의 영문 소문자, 숫자, 점, 밑줄, 하이픈"
+                autocomplete="off"
+                autocapitalize="none"
+            /></label>
+            <label
+              >표시 이름<input required name="displayName" maxlength="40" placeholder="이름 또는 팀"
+            /></label>
+            <label
+              >접근 권한<select name="privilege">
+                <option value="VIEWER">조회</option>
+                <option value="OPERATOR">처리</option>
+                <option value="ADMIN">관리</option>
+              </select></label
+            >
+            <button>초대 코드 만들기</button>
+          </form>
+          <small
+            >조회 권한으로 민원과 보고서를 보고 내보낼 수 있습니다. 처리 권한은 신고 등록과 변경을, 관리
+            권한은 팀 관리까지 허용합니다.</small
+          >
+          <p class="error" role="alert" id="teamError"></p>
+        </div>
+        <div class="panel roomy">
+          <h2>구성원</h2>
+          <div id="users"></div>
+        </div>
+        <div class="panel roomy">
+          <h2>최근 계정 변경</h2>
+          <div id="teamHistory"></div>
+        </div>
+      </section>
+      <div id="notice" role="status"></div>
+    </main>
+    <dialog id="dispatch" aria-labelledby="dispatchTitle">
+      <form id="dispatchForm">
+        <h2 id="dispatchTitle">배정과 업무 이력</h2>
+        <p id="dispatchDescription"></p>
+        <fieldset id="dispatchFields">
+          <label
+            >담당자 또는 담당 팀<input
+              id="assignee"
+              placeholder="비워 두면 미배정"
+              maxlength="60"
+              autocomplete="off"
+          /></label>
+          <div class="due-row">
+            <label
+              >처리 기한 · 한국 시간<input id="dueOn" type="date" min="2000-01-01" max="9999-12-31"
+            /></label>
+            <label><input type="checkbox" id="urgent" /> 긴급</label>
+          </div>
+        </fieldset>
+        <label id="noteLabel" for="workNote">인수인계 메모</label>
+        <textarea
+          id="workNote"
+          required
+          maxlength="400"
+          rows="3"
+          placeholder="현장 상황과 다음 조치를 적어 주세요."
+        ></textarea>
+        <p id="workError" role="alert"></p>
+        <div class="actions">
+          <button class="quiet" type="button" id="closeWork">닫기</button><button id="saveWork">저장</button>
+        </div>
+        <h3>업무 이력</h3>
+        <div id="workHistory"></div>
+        <details id="similar">
+          <summary>비슷한 조치 완료 사례</summary>
+          <small
+            >최근 완료 500건에서 신고 문구가 유사한 사례를 최대 3건 표시합니다. 현장에서 조치 내용을
+            확인하세요.</small
+          >
+          <div id="priorCases"></div>
+        </details>
+      </form>
+    </dialog>
+    <dialog id="correction" aria-labelledby="correctionTitle">
+      <form id="correctionForm">
+        <h2 id="correctionTitle">시설 연결 정정</h2>
+        <p id="currentStation"></p>
+        <label
+          >변경할 시설
+          <select id="replacement"></select
+        ></label>
+        <label for="reason">정정 사유</label><textarea id="reason" required maxlength="200"></textarea>
+        <div class="actions">
+          <button type="button" id="closeCorrection" class="quiet">닫기</button
+          ><button id="saveCorrection">정정 저장</button>
+        </div>
+        <p role="alert" id="correctionError"></p>
+        <strong>변경 이력</strong>
+        <div id="changeLog"></div>
+      </form>
+    </dialog>
+    <dialog id="intake" aria-labelledby="intakeTitle">
+      <form id="form">
+        <h2 id="intakeTitle">시설 민원 접수</h2>
+        <p id="location"></p>
+        <details id="coordinate">
+          <summary>위도와 경도로 위치 조정</summary>
+          <div class="coordinateFields">
+            <label>위도<input id="latitude" type="text" inputmode="decimal" maxlength="15" /></label>
+            <label>경도<input id="longitude" type="text" inputmode="decimal" maxlength="15" /></label>
+            <button type="button" id="locate" class="quiet">위치 적용</button>
+          </div>
+          <small>위도 37.561~37.576, 경도 126.969~126.990 이내</small>
+        </details>
+        <section class="nearby">
+          <strong>150m 이내 미완료 신고</strong>
+          <div id="nearby" aria-live="polite"></div>
+        </section>
+        <label for="facility">연결할 대여소 · 150m 이내</label
+        ><select id="facility"></select
+        ><label for="description">현장 내용</label
+        ><textarea
+          id="description"
+          required
+          minlength="3"
+          maxlength="300"
+          rows="4"
+          placeholder="예) 광장 입구의 빗물받이가 막혔어요"
+        ></textarea>
+        <div class="actions">
+          <button type="button" class="quiet" id="cancel">취소</button><button>접수하기</button>
+        </div>
+        <p id="formError" role="alert"></p>
+      </form>
+    </dialog>
+    <dialog id="change" aria-labelledby="changeTitle">
+      <form id="changeForm">
+        <h2 id="changeTitle">분류 정정</h2>
+        <p id="changeSummary"></p>
+        <label id="newLabel"
+          >새 분류<select id="nextLabel">
+            <option>도로</option>
+            <option>조명</option>
+            <option>배수</option>
+            <option>기타</option>
+          </select></label
+        >
+        <label id="why">사유<textarea id="changeWhy" rows="3" maxlength="400" required></textarea></label>
+        <p role="alert" class="error" id="changeError"></p>
+        <div class="actions">
+          <button class="quiet" type="button" data-close>닫기</button><button id="saveEdit">정정 저장</button>
+        </div>
+      </form>
+      <h3 id="classTitle">분류 이력</h3>
+      <div id="classes"></div>
+    </dialog>
+    <dialog id="pinGroup" aria-labelledby="pinHeading">
+      <h2 id="pinHeading">구역 내 민원</h2>
+      <p id="pinInfo"></p>
+      <div id="pinChoices"></div>
+      <div class="actions">
+        <button class="quiet" type="button" data-close>닫기</button
+        ><button id="zoomArea">이 위치 확대</button>
+      </div>
+    </dialog>
+    <dialog id="ticket" aria-labelledby="ticketTitle">
+      <h2 id="ticketTitle">일회용 등록 코드</h2>
+      <p id="ticketTarget"></p>
+      <label>코드<input id="ticketText" readonly autocomplete="off" /></label>
+      <p id="ticketExpiry"></p>
+      <p>
+        창을 닫으면 코드를 다시 볼 수 없습니다. 대상자에게만 개별 전달하세요. 로그인 화면에서 계정 등록을
+        선택하면 됩니다.
+      </p>
+      <div class="actions">
+        <button type="button" class="quiet" data-close>닫기</button
+        ><button id="copy" type="button">코드 복사</button>
+      </div>
+    </dialog>
+    <dialog id="approve" aria-labelledby="approveTitle">
+      <h2 id="approveTitle">계정 변경 확인</h2>
+      <p id="approveBody"></p>
+      <div class="actions">
+        <button class="quiet" type="button" data-close>취소</button
+        ><button id="confirm" type="button">변경</button>
+      </div>
+    </dialog>
+    <dialog id="pass" aria-labelledby="passTitle">
+      <form id="password" method="post">
+        <h2 id="passTitle">암호 변경</h2>
+        <p>저장하면 이 계정으로 로그인한 모든 세션이 종료됩니다.</p>
+        <label
+          >현재 암호<input
+            name="current"
+            type="password"
+            autocomplete="current-password"
+            required
+            maxlength="128"
+        /></label>
+        <label
+          >새 암호 · 12~128자<input
+            type="password"
+            name="password"
+            autocomplete="new-password"
+            required
+            minlength="12"
+            maxlength="128"
+        /></label>
+        <label>다시 입력<input type="password" name="verify" autocomplete="new-password" required /></label>
+        <p class="error" id="passError" role="alert"></p>
+        <div class="actions">
+          <button type="button" class="quiet" data-close>닫기</button><button>저장 후 로그아웃</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="/webjars/jquery/3.7.1/jquery.min.js"></script>
+    <script src="/webjars/leaflet/1.9.4/leaflet.js"></script>
+    <script src="/queue.js"></script>
+    <script src="/desk.js"></script>
+    <script src="/handover.js"></script>
+  </body>
+</html>

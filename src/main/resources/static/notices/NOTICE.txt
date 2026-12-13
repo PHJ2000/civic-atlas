@@ -1,0 +1,26 @@
+Civic Atlas 2.0.0 · runtime components
+
+Maven coordinates and build versions are in pom.xml. The executable WAR
+retains its nested libraries, with their original META-INF notices. The
+ZIP includes a SHA-256 list of all nested JARs and notice locations.
+
+Additional notices and unmodified upstream source references
+- H2 2.5.252, MPL 2.0
+  https://repo.maven.apache.org/maven2/com/h2database/h2/2.5.252/h2-2.5.252-sources.jar
+- Logback 1.6.6 (classic, core), EPL 2.0
+  https://repo.maven.apache.org/maven2/ch/qos/logback/logback-classic/1.6.6/logback-classic-1.6.6-sources.jar
+  https://repo.maven.apache.org/maven2/ch/qos/logback/logback-core/1.6.6/logback-core-1.6.6-sources.jar
+- HikariCP 7.1.0, JSpecify 1.0.1, SnakeYAML 2.7, Apache 2.0
+  https://github.com/brettwooldridge/HikariCP
+  https://jspecify.dev/
+  https://bitbucket.org/snakeyaml/snakeyaml
+- Leaflet 1.9.4 and jQuery 3.7.1, WebJars
+  https://github.com/Leaflet/Leaflet/tree/v1.9.4
+  https://github.com/jquery/jquery/tree/3.7.1
+- Pretendard Variable, SIL Open Font License (see fonts/OFL.txt)
+  https://github.com/orioncactus/pretendard
+- Offline street database and map · © OpenStreetMap contributors
+  See streets/README.txt and streets/seoul.json.
+- Seoul Bike station snapshot · CityBikes / Seoul Bike, 2026-12-02
+  https://api.citybik.es/v2/networks/seoul-bike
+  https://data.seoul.go.kr/dataList/OA-15493/A/1/datasetView.do

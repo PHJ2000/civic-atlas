@@ -60,18 +60,14 @@ const WorkQueue = (() => {
     if (mode === "queue" || mode === "unassigned") results.sort(oldest);
     if (mode === "urgent" || mode === "overdue")
       results.sort(
-        (a, b) =>
-          (a.dueOn || "9999-12-31").localeCompare(b.dueOn || "9999-12-31") ||
-          oldest(a, b),
+        (a, b) => (a.dueOn || "9999-12-31").localeCompare(b.dueOn || "9999-12-31") || oldest(a, b),
       );
     return results;
   }
 
   function cell(value) {
     const text = String(value ?? "");
-    const prefix = /^[\s\uFEFF]*[=+@\-＝＋－＠]|^[\r\n\t]/.test(text)
-      ? "'"
-      : "";
+    const prefix = /^[\s\uFEFF]*[=+@\-＝＋－＠]|^[\r\n\t]/.test(text) ? "'" : "";
     return '"' + prefix + text.replaceAll('"', '""') + '"';
   }
 
@@ -100,12 +96,41 @@ const WorkQueue = (() => {
       r.receivedAt,
       r.completedAt,
     ]);
-    return (
-      "\uFEFF" +
-      [headings, ...body].map((row) => row.map(cell).join(",")).join("\r\n")
-    );
+    return "\uFEFF" + [headings, ...body].map((row) => row.map(cell).join(",")).join("\r\n");
   }
 
-  return { seoulDay, late, dueLabel, filter, csv };
+  // A bounded service grid is projected to this screen before grouping. Re-run
+  // until moving a centroid can no longer bring two labels into contact.
+  function cluster(pins, project) {
+    const priority = ["done", "active", "waiting", "alert"];
+    const groups = pins.map((p) => {
+      const { x, y } = project(p);
+      return { x, y, count: p.count, lat: p.lat, lon: p.lon, pins: [p], tone: p.tone };
+    });
+    const gap = pins.length > 100 ? 78 : pins.length > 30 ? 58 : 36;
+    const diameter = (g) =>
+      g.pins.length === 1 && g.pins[0].id != null ? 21 : Math.max(30, String(g.count).length * 8 + 17);
+    let changed;
+    do {
+      changed = false;
+      for (let i = 0; i < groups.length; i++) {
+        const a = groups[i];
+        for (let j = groups.length - 1; j > i; j--) {
+          const b = groups[j];
+          const min = Math.max(gap, (diameter(a) + diameter(b)) / 2 + 10);
+          if ((b.x - a.x) ** 2 + (b.y - a.y) ** 2 >= min ** 2) continue;
+          for (const k of ["x", "y", "lat", "lon"])
+            a[k] = (a[k] * a.count + b[k] * b.count) / (a.count + b.count);
+          a.count += b.count;
+          if (priority.indexOf(b.tone) > priority.indexOf(a.tone)) a.tone = b.tone;
+          a.pins.push(...b.pins);
+          groups.splice(j, 1);
+          changed = true;
+        }
+      }
+    } while (changed);
+    return groups.map((g) => ({ ...g, size: diameter(g) }));
+  }
+  return { seoulDay, late, dueLabel, filter, csv, cluster };
 })();
 if (typeof module !== "undefined") module.exports = WorkQueue;

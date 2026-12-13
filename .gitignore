@@ -9,3 +9,7 @@
 /recovery/
 *.mv.db
 *.trace.db
+/atlas-setup-*.txt
+*.civic
+/.atlas-*/
+__pycache__/

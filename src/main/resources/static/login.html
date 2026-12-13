@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>운영실 로그인 · Civic Atlas</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/access.css" />
+    <script src="/login.js" defer></script>
+  </head>
+  <body>
+    <main class="gate">
+      <a href="/" class="brand"><img width="38" height="38" src="/mark.svg" alt="" />Civic Atlas</a>
+      <h1>서울 도심 시설 운영실</h1>
+      <div class="choose" role="group" aria-label="접속 방법">
+        <button type="button" id="signin" aria-pressed="true">로그인</button>
+        <button type="button" id="join" aria-pressed="false">계정 등록</button>
+      </div>
+      <p id="hint">운영 계정으로 로그인하세요.</p>
+      <form action="/login" method="post" id="access">
+        <label
+          >아이디<input
+            name="username"
+            type="text"
+            required
+            minlength="3"
+            maxlength="32"
+            pattern="[a-z][a-z0-9._\-]{2,31}"
+            title="영문 소문자로 시작하는 아이디"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+        /></label>
+        <label hidden id="codeLabel"
+          >일회용 등록 코드<input
+            disabled
+            name="code"
+            autocomplete="one-time-code"
+            required
+            maxlength="60"
+            spellcheck="false"
+        /></label>
+        <label
+          ><span id="pwTitle">암호</span
+          ><input type="password" required name="password" maxlength="128" autocomplete="current-password"
+        /></label>
+        <label hidden id="checkLabel"
+          >암호 다시 입력<input
+            disabled
+            name="check"
+            type="password"
+            autocomplete="new-password"
+            required
+            maxlength="128"
+        /></label>
+        <p role="alert" id="error"></p>
+        <button id="enter" disabled>로그인</button>
+      </form>
+      <noscript>운영실을 사용하려면 브라우저에서 자바스크립트를 켜세요.</noscript>
+      <footer>팀 전용 · 사용을 마치면 로그아웃하세요.</footer>
+    </main>
+  </body>
+</html>
